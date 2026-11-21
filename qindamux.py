@@ -835,12 +835,13 @@ class Remote:
         """Command that puts the user inside a session."""
         if create:
             cmd = f"{self.tmux} new-session -A -s {shlex.quote(target)}"
-        elif self.local and os.environ.get("TMUX"):
+        elif self.local and os.environ.get("TMUX") and not self.socket_name:
             cmd = f"{self.tmux} switch-client -t {shlex.quote(target)}"
         else:
             cmd = f"{self.tmux} attach-session -t {shlex.quote(target)}"
         if self.local:
-            return ["sh", "-c", cmd]
+            # Another tmux server (-L) may be entered from inside this one.
+            return ["sh", "-c", ("unset TMUX; " if self.socket_name else "") + cmd]
         return self._ssh("-q", "-t") + [cmd]
 
     def close(self):
@@ -1961,7 +1962,7 @@ class App:
 # Command line
 
 def print_list(remote):
-    snap = remote.snapshot()
+    snap = remote.snapshot(want_links=True)
     if not snap.ok:
         print(f"qindamux: cannot reach {remote.label}: {snap.error}", file=sys.stderr)
         return 1
@@ -1973,7 +1974,7 @@ def print_list(remote):
         state = "attached" if s.attached else "detached"
         idle = ago(snap.now - s.last_output)
         print(f"{s.name:<{width}}  {s.windows} win  {state:<8}  idle {idle:>4}  "
-              f"{s.command}  {pretty_path(s.path, snap.home, {})}")
+              f"{s.command}  {pretty_path(s.path, snap.home, snap.links or {})}")
     return 0
 
 

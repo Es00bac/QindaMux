@@ -281,6 +281,9 @@ class RemoteTests(unittest.TestCase):
         r = q.Remote("box", local=True)
         self.assertEqual(r.attach_argv("$1")[:2], ["sh", "-c"])
         self.assertIsNone(r.control)
+        other = q.Remote("box", local=True, socket_name="alt")
+        self.assertEqual(other.attach_argv("$1")[2],
+                         "unset TMUX; tmux -L alt attach-session -t '$1'")
 
 
 class FakeTerminal:
