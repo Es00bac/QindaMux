@@ -126,6 +126,13 @@ class InputTests(unittest.TestCase):
         self.assertEqual(ev, [("mouse", 0, 9, 4, True), ("mouse", 0, 9, 4, False),
                               ("mouse", 65, 0, 0, True)])
 
+    def test_old_style_mouse_reports_are_swallowed(self):
+        ev, inp = self.parse(b"\x1b[M xy" + b"q")
+        self.assertEqual(ev, [("char", "q")])
+        ev, inp = self.parse(b"\x1b[M x")             # incomplete: wait for the rest
+        self.assertEqual(ev, [])
+        self.assertTrue(inp.pending())
+
     def test_paste(self):
         ev, _ = self.parse(b"\x1b[200~two words\x1b[201~x")
         self.assertEqual(ev, [("paste", "two words"), ("char", "x")])
@@ -360,6 +367,8 @@ class AppTests(unittest.TestCase):
         self.assertEqual((self.app.mode, self.remote.calls), ("list", []))
         self.keys("x", "esc", "x", "n")
         self.assertEqual(self.remote.calls, [])
+        self.keys(("paste", "xy"), "d")          # pasted text and "d" never close anything
+        self.assertEqual((self.app.mode, self.remote.calls), ("list", []))
         self.keys("x", "right", "enter")
         self.assertEqual(self.remote.calls, [("kill", "$1")])
         self.assertEqual([s.id for s in self.app.sessions], ["$2"])

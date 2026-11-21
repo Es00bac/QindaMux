@@ -517,6 +517,11 @@ class Input:
                         if flush:
                             i = n
                         break
+                    if j == i + 2 and b[j] == 0x4D:  # old-style mouse report: 3 raw bytes
+                        if j + 3 >= n and not flush:
+                            break
+                        i = min(n, j + 4)
+                        continue
                     ev.extend(self._csi(b[i + 2:j].decode("ascii", "replace"), chr(b[j])))
                     i = j + 1
                 elif d == 0x4F:                     # SS3
@@ -800,7 +805,7 @@ class Remote:
 
     def _ssh(self, *extra):
         argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
-                "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]
+                "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"]
         if self.control:
             argv += ["-o", "ControlMaster=auto", "-o", f"ControlPath={self.control}",
                      "-o", "ControlPersist=45"]
@@ -816,6 +821,9 @@ class Remote:
                 p = subprocess.run(argv, input=text.encode(), stdout=subprocess.PIPE,
                                    stderr=errf, timeout=timeout)
             except subprocess.TimeoutExpired:
+                # Usually a shared connection that died while the laptop slept.
+                # Drop it so the next attempt connects afresh.
+                self.close()
                 return 124, "", f"{self.label} did not answer in time"
             except OSError as e:
                 return 127, "", str(e)
@@ -942,7 +950,10 @@ class Poller(threading.Thread):
         while not self.stopped:
             self.running.wait()
             self.kick.clear()
-            snap = self.remote.snapshot(self.targets, want_links=not self.have_links)
+            try:
+                snap = self.remote.snapshot(self.targets, want_links=not self.have_links)
+            except Exception as e:                  # report it instead of going silent
+                snap = Snapshot(ok=False, error=f"{type(e).__name__}: {e}")
             if snap.ok and snap.links is not None:
                 self.have_links = True
             if self.stopped:
@@ -1382,7 +1393,7 @@ class App:
                 self.open_new()
             elif val == "r":
                 self.open_rename()
-            elif val in ("x", "d"):
+            elif val == "x":
                 self.open_close()
             elif val == "/":
                 self.mode = "filter"
