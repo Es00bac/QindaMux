@@ -80,6 +80,17 @@ The tests are offline: they cover the colour parser, key and mouse decoding,
 the reply parser, drawing at every size, and the menu logic against a stand-in
 for the other machine.
 
+## Trying changes safely
+
+Never try closing or renaming against the sessions you care about. Give tmux
+a second, throwaway server and point the menu at it:
+
+```sh
+ssh qinda 'tmux -L sandbox new-session -d -s one; tmux -L sandbox new-session -d -s two'
+python3 qindamux.py -L sandbox      # sees only "one" and "two"
+ssh qinda 'tmux -L sandbox kill-server'
+```
+
 ## Packaging
 
 Installed through Portage as `app-misc/qindamux` from the `qindaqt` overlay.

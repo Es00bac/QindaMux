@@ -1972,6 +1972,10 @@ class App:
             self.poller.stopped = True
             self.poller.resume()
             self.term.leave()
+            # Let a refresh that is under way finish first; started after the
+            # close, it would open a new shared connection that outlives us.
+            if self.poller.is_alive():
+                self.poller.join(timeout=3)
             self.remote.close()
 
 
