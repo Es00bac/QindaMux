@@ -1040,6 +1040,7 @@ HELP = [
     ("r", "rename the selected session"),
     ("x", "close the selected session"),
     ("/", "filter by name, program or folder"),
+    ("tab", "zoom the preview to the whole window"),
     ("R", "refresh now"),
     ("q", "quit"),
 ]
@@ -1081,6 +1082,7 @@ class App:
         self.sel_index = 0
         self.scroll = 0
         self.mode = "list"
+        self.zoom = False                       # preview fills the window
         self.filter = Field()
         self.form = None
         self.confirm = None
@@ -1364,8 +1366,12 @@ class App:
                 return
             if val in ("enter", "right"):
                 self.attach_selected()
+            elif val == "tab":
+                self.zoom = not self.zoom
             elif val == "esc":
-                if self.filter.text:
+                if self.zoom:
+                    self.zoom = False
+                elif self.filter.text:
                     self.filter.set("")
                     self.reselect()
                 else:
@@ -1398,6 +1404,8 @@ class App:
                 self.open_close()
             elif val == "/":
                 self.mode = "filter"
+            elif val in (" ", "z"):
+                self.zoom = not self.zoom
             elif val == "?":
                 self.mode = "help"
             elif val == "R":
@@ -1525,7 +1533,9 @@ class App:
         top = 2 if h >= 16 else 1
         self.draw_header(cv, w, t, rule=top == 2)
         body_h = h - top - 1
-        if w >= 78:
+        if self.zoom and self.selected() and self.mode != "filter":
+            self.draw_preview(cv, 0, top, w, body_h, t)
+        elif w >= 78:
             lw = max(34, min(46, int(w * 0.36)))
             self.draw_list(cv, 0, top, lw, body_h, t)
             self.draw_preview(cv, lw, top, w - lw, body_h, t)
@@ -1697,9 +1707,17 @@ class App:
     def draw_preview(self, cv, x, y, w, h, t):
         s = self.selected()
         pv = self.previews.get(s.id) if s else None
-        size = f"{pv.width}×{pv.height}" if pv else ""
-        self.panel(cv, x, y, w, h, s.name if s else "Preview", size)
         ix, iy, iw, ih = x + 1, y + 1, w - 2, h - 2
+        info = 3 if ih >= 9 else 0
+        vh = ih - info
+        size = ""
+        if pv:
+            cut = pv.width > iw - 2 or pv.height > vh
+            size = f"{pv.width}×{pv.height}" + (", cropped to fit" if cut else "")
+        if s and self.zoom:
+            ids = [v.id for v in self.view()]
+            size = f"{ids.index(s.id) + 1} of {len(ids)}" + (f"  ·  {size}" if size else "")
+        self.panel(cv, x, y, w, h, s.name if s else "Preview", size, focus=self.zoom)
         panel = Theme.panel
         if not s:
             lines, style = ["Select a session to see it here"], S(Theme.faint, panel)
@@ -1711,8 +1729,6 @@ class App:
                 cv.put(ix + max(0, (iw - twidth(text)) // 2),
                        iy + max(0, (ih - len(lines)) // 2) + i, fit(text, iw), style)
             return
-        info = 3 if ih >= 9 else 0
-        vh = ih - info
         if pv is None:
             frame = SPINNER[int(t * 10) % len(SPINNER)]
             text = f"{frame} loading"
@@ -1759,6 +1775,7 @@ class App:
             hints = [("↑↓", "move", None), ("enter", "attach", ("key", "enter")),
                      ("n", "new", ("char", "n")), ("r", "rename", ("char", "r")),
                      ("x", "close", ("char", "x")), ("/", "filter", ("char", "/")),
+                     ("tab", "list" if self.zoom else "zoom", ("key", "tab")),
                      ("?", "help", ("char", "?")), ("q", "quit", ("char", "q"))]
         x = 1
         for key, label, event in hints:

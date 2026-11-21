@@ -444,14 +444,26 @@ class AppTests(unittest.TestCase):
     def test_draws_at_every_size_and_mode(self):
         for size in ((200, 60), (120, 34), (78, 24), (60, 16), (40, 10), (38, 9), (20, 5)):
             self.term._size = size
-            for opener in ("", "n", "r", "x", "?", "/"):
-                self.app.mode = "list"
+            for opener in ("", "n", "r", "x", "?", "/", "z"):
+                self.app.mode, self.app.zoom = "list", False
                 if opener:
                     self.keys(opener)
                 self.app.draw()
                 self.assertEqual(len(self.term.text), size[1])
                 self.assertTrue(all(q.twidth(row) == size[0] for row in self.term.text))
         self.assertIn("qindamux needs", self.term.text[0])
+
+    def test_zoom_shows_only_the_preview(self):
+        self.keys("tab")
+        self.app.draw()
+        self.assertFalse(any("Sessions" in row for row in self.term.text))
+        self.assertTrue(any("1 of 2" in row for row in self.term.text))
+        self.keys("down")
+        self.assertEqual(self.app.sel_id, "$2")
+        self.keys("esc")                         # leaves zoom, does not quit
+        self.assertEqual((self.app.zoom, self.app.quit), (False, False))
+        self.app.draw()
+        self.assertTrue(any("Sessions" in row for row in self.term.text))
 
     def test_empty_state(self):
         self.app.sessions = []

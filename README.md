@@ -34,6 +34,7 @@ of returning to the menu. `--no-mouse` leaves the mouse to the terminal.
 | `r` | rename the selected session |
 | `x` | close the selected session, after a confirmation |
 | `/` | filter by name, program, title or folder |
+| `Tab` or `Space` | zoom the preview to the whole window, and back |
 | `R` | refresh now |
 | `?` | show the keys |
 | `q` or `Esc` | quit |
